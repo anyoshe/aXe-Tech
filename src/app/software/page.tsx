@@ -73,7 +73,7 @@ const products: SoftwareProduct[] = [
       "Sign up and try live",
     ],
     primary: { href: "/school-erp", label: "School ERP overview" },
-    secondary: { href: "https://getaxe-school-erp.netlify.app/", label: "Try live ERP (sign up)", external: true },
+    secondary: { href: "https://school.getaxekenya.com", label: "Try live ERP (sign up)", external: true },
   },
   {
     id: "chama",

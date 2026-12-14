@@ -96,7 +96,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     },
     {
-      url: "https://getaxe-school-erp.netlify.app/",
+      url: "https://school.getaxekenya.com",
       lastModified: new Date().toISOString(),
       changeFrequency: "weekly",
       priority: 0.8,

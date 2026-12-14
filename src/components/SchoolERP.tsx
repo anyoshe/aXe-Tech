@@ -156,7 +156,7 @@ export default function SchoolERPPage() {
           </p>
           <div className="mt-8 flex flex-col sm:flex-row flex-wrap gap-3">
             <Link
-              href="https://getaxe-school-erp.netlify.app/"
+              href="https://school.getaxekenya.com"
               className="inline-flex justify-center items-center gap-2 rounded-xl bg-[var(--color-accent)] text-[var(--color-bg-dark)] font-semibold px-5 py-3 text-sm hover:brightness-110"
             >
               Try live ERP (sign up)
@@ -290,7 +290,7 @@ export default function SchoolERPPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-lg font-semibold mb-4 text-white/80">Related</h2>
           <div className="flex flex-wrap gap-3">
-            <Link href="https://getaxe-school-erp.netlify.app/" className="rounded-lg border border-white/15 px-4 py-2 text-sm hover:text-[var(--color-accent)]">
+            <Link href="https://school.getaxekenya.com" className="rounded-lg border border-white/15 px-4 py-2 text-sm hover:text-[var(--color-accent)]">
               Live ERP
             </Link>
             <Link href="/business-management" className="rounded-lg border border-white/15 px-4 py-2 text-sm hover:text-[var(--color-accent)]">
@@ -325,7 +325,7 @@ export default function SchoolERPPage() {
         </p>
         <div className="mt-8 flex flex-col sm:flex-row justify-center flex-wrap gap-3">
           <Link
-            href="https://getaxe-school-erp.netlify.app/"
+            href="https://school.getaxekenya.com"
             className="rounded-xl bg-[var(--color-accent)] text-[var(--color-bg-dark)] font-semibold px-6 py-3 text-sm"
           >
             Open demo

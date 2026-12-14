@@ -61,7 +61,7 @@ const portfolioItems: PortfolioItem[] = [
     image: "/samples/computerlab.jpg",
     description:
       "Live school ERP — students, fees, staff and operations. Sign up and try the product as it continues to develop.",
-    link: "https://getaxe-school-erp.netlify.app/",
+    link: "https://school.getaxekenya.com",
     status: "Live",
     type: "Web app · Education",
   },

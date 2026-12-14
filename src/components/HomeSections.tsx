@@ -271,7 +271,7 @@ export function ErpHighlight() {
               View all software
             </Link>
             <a
-              href="https://getaxe-school-erp.netlify.app/"
+              href="https://school.getaxekenya.com"
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold hover:bg-white/5"
