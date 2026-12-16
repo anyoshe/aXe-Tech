@@ -12,7 +12,7 @@ import {
   SERVICE_LINE_PRESETS,
   docTotals,
   formatKes,
-  nextDocNumber,
+  generateDocNumber,
   type CommercialDocument,
   type DocLine,
   type DocType,
@@ -22,7 +22,8 @@ type Product = {
   id: string;
   title: string;
   price: number;
-  category?: string;
+  short?: string;
+  description?: string;
 };
 
 function uid() {
@@ -34,7 +35,7 @@ export default function AdminDocumentsPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [type, setType] = useState<DocType>("quotation");
-  const [number, setNumber] = useState(nextDocNumber("quotation", 345));
+  const [number, setNumber] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState("");
   const [customer, setCustomer] = useState({
@@ -50,15 +51,17 @@ export default function AdminDocumentsPage() {
   const [amountPaid, setAmountPaid] = useState("");
   const [includeVat, setIncludeVat] = useState(false);
   const [paymentTerms, setPaymentTerms] = useState(DEFAULT_PAYMENT_TERMS);
-  const [intro, setIntro] = useState(
-    "Please review the options below. Confirm any outstanding components before accepting."
-  );
   const [bankName, setBankName] = useState("DTB Bank");
-  const [bankAccountName, setBankAccountName] = useState("Anyoka Eliud James Anyoka");
-  const [bankAccountNumber, setBankAccountNumber] = useState("0845427906001");
+  const [bankAccountName, setBankAccountName] = useState("");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [productPick, setProductPick] = useState("");
   const [servicePick, setServicePick] = useState("");
-  const [defaultSection, setDefaultSection] = useState("Supply");
+  /** Draft line before adding (catalogue, service, or fully custom) */
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDetails, setDraftDetails] = useState("");
+  const [draftQty, setDraftQty] = useState(1);
+  const [draftPrice, setDraftPrice] = useState(0);
+  const [draftProductId, setDraftProductId] = useState<string | undefined>();
   const [preview, setPreview] = useState(false);
 
   useEffect(() => {
@@ -78,7 +81,9 @@ export default function AdminDocumentsPage() {
       .catch(() => setProducts([]));
   }, []);
 
+  // Self-generate document number when type changes or first load
   useEffect(() => {
+    setNumber(generateDocNumber(type));
     setNotes(DEFAULT_TERMS[type]);
   }, [type]);
 
@@ -101,10 +106,11 @@ export default function AdminDocumentsPage() {
       includeVat,
       vatRate: 0.16,
       paymentTerms: type !== "cash_sale" ? paymentTerms : undefined,
-      bankName: type !== "cash_sale" ? bankName : undefined,
-      bankAccountName: type !== "cash_sale" ? bankAccountName : undefined,
-      bankAccountNumber: type !== "cash_sale" ? bankAccountNumber : undefined,
-      intro: type === "quotation" ? intro : undefined,
+      bankName: type !== "cash_sale" && bankName ? bankName : undefined,
+      bankAccountName:
+        type !== "cash_sale" && bankAccountName ? bankAccountName : undefined,
+      bankAccountNumber:
+        type !== "cash_sale" && bankAccountNumber ? bankAccountNumber : undefined,
     }),
     [
       type,
@@ -121,56 +127,59 @@ export default function AdminDocumentsPage() {
       bankName,
       bankAccountName,
       bankAccountNumber,
-      intro,
     ]
   );
 
   const totals = docTotals(doc);
 
-  const addProduct = useCallback(() => {
-    const p = products.find((x) => x.id === productPick);
+  const loadProductIntoDraft = (id: string) => {
+    setProductPick(id);
+    const p = products.find((x) => x.id === id);
     if (!p) return;
-    setLines((prev) => [
-      ...prev,
-      {
-        id: uid(),
-        productId: p.id,
-        section: defaultSection,
-        description: p.title,
-        qty: 1,
-        unitPrice: Number(p.price) > 0 ? Number(p.price) : 0,
-      },
-    ]);
-    setProductPick("");
-  }, [productPick, products, defaultSection]);
-
-  const addService = useCallback(() => {
-    const s = SERVICE_LINE_PRESETS.find((x) => x.description === servicePick);
-    if (!s) return;
-    setLines((prev) => [
-      ...prev,
-      {
-        id: uid(),
-        section: defaultSection,
-        description: s.description,
-        qty: 1,
-        unitPrice: s.unitPrice,
-      },
-    ]);
+    setDraftProductId(p.id);
+    setDraftTitle(p.title);
+    setDraftDetails([p.short, p.description].filter(Boolean).join("\n").slice(0, 500));
+    setDraftQty(1);
+    setDraftPrice(Number(p.price) > 0 ? Number(p.price) : 0);
     setServicePick("");
-  }, [servicePick, defaultSection]);
+  };
 
-  const addBlank = () =>
+  const loadServiceIntoDraft = (label: string) => {
+    setServicePick(label);
+    setDraftProductId(undefined);
+    setDraftTitle(label);
+    setDraftDetails("");
+    setDraftQty(1);
+    setDraftPrice(0);
+    setProductPick("");
+  };
+
+  const clearDraft = () => {
+    setDraftTitle("");
+    setDraftDetails("");
+    setDraftQty(1);
+    setDraftPrice(0);
+    setDraftProductId(undefined);
+    setProductPick("");
+    setServicePick("");
+  };
+
+  const addDraftLine = () => {
+    const title = draftTitle.trim();
+    if (!title) return;
     setLines((prev) => [
       ...prev,
       {
         id: uid(),
-        section: defaultSection,
-        description: "",
-        qty: 1,
-        unitPrice: 0,
+        productId: draftProductId,
+        description: title,
+        details: draftDetails.trim() || undefined,
+        qty: Number(draftQty) || 1,
+        unitPrice: Number(draftPrice) || 0,
       },
     ]);
+    clearDraft();
+  };
 
   const updateLine = (id: string, patch: Partial<DocLine>) =>
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -182,6 +191,8 @@ export default function AdminDocumentsPage() {
     setPreview(true);
     setTimeout(() => window.print(), 250);
   };
+
+  const newNumber = () => setNumber(generateDocNumber(type));
 
   if (status === "loading" || !session) {
     return (
@@ -202,7 +213,7 @@ export default function AdminDocumentsPage() {
           <div>
             <h1 className="text-2xl font-bold">Documents</h1>
             <p className="text-sm text-white/50 mt-1">
-              Quotation · Invoice · Cash sale — structured like formal GetAxe supply quotes
+              Pick a product or type a custom line · add details · print
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -219,7 +230,7 @@ export default function AdminDocumentsPage() {
                 onClick={() => setType(k)}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition ${
                   type === k
-                    ? "bg-emerald-400 text-black border-emerald-300"
+                    ? "bg-[#5046E5] text-white border-[#6366f1]"
                     : "border-white/15 text-white/70 hover:border-white/30"
                 }`}
               >
@@ -236,7 +247,7 @@ export default function AdminDocumentsPage() {
               href={item.href}
               className={`rounded-lg px-3 py-1.5 border ${
                 item.active
-                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-100"
+                  ? "border-[#5046E5]/50 bg-[#5046E5]/15 text-indigo-100"
                   : "border-white/10 text-white/50 hover:text-white/80"
               }`}
             >
@@ -248,15 +259,25 @@ export default function AdminDocumentsPage() {
         <div className="grid lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3 space-y-5">
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-emerald-200/90">Document</h2>
+              <h2 className="text-sm font-semibold text-indigo-200">Document</h2>
               <div className="grid sm:grid-cols-3 gap-3">
-                <label className="text-xs text-white/50">
-                  Number
-                  <input
-                    value={number}
-                    onChange={(e) => setNumber(e.target.value)}
-                    className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
-                  />
+                <label className="text-xs text-white/50 sm:col-span-1">
+                  Number (auto)
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      value={number}
+                      readOnly
+                      className="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white/90"
+                    />
+                    <button
+                      type="button"
+                      onClick={newNumber}
+                      className="shrink-0 rounded-lg border border-white/20 px-2 text-xs text-white/70 hover:text-white"
+                      title="Generate new number"
+                    >
+                      New
+                    </button>
+                  </div>
                 </label>
                 <label className="text-xs text-white/50">
                   Date
@@ -269,11 +290,11 @@ export default function AdminDocumentsPage() {
                 </label>
                 {type === "quotation" && (
                   <label className="text-xs text-white/50">
-                    Validity (e.g. 14 days / date)
+                    Valid until
                     <input
+                      type="date"
                       value={validUntil}
                       onChange={(e) => setValidUntil(e.target.value)}
-                      placeholder="14 days"
                       className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                     />
                   </label>
@@ -285,30 +306,19 @@ export default function AdminDocumentsPage() {
                   checked={includeVat}
                   onChange={(e) => setIncludeVat(e.target.checked)}
                 />
-                Include VAT 16% on document
+                Include VAT 16%
               </label>
-              {type === "quotation" && (
-                <label className="text-xs text-white/50 block">
-                  Intro note (under parties)
-                  <textarea
-                    value={intro}
-                    onChange={(e) => setIntro(e.target.value)}
-                    rows={2}
-                    className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
-                  />
-                </label>
-              )}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-emerald-200/90">Customer (Quote to)</h2>
+              <h2 className="text-sm font-semibold text-indigo-200">Customer</h2>
               <div className="grid sm:grid-cols-2 gap-3">
                 {(
                   [
                     ["name", "Name / organisation"],
                     ["phone", "Phone"],
                     ["email", "Email"],
-                    ["address", "Address / location"],
+                    ["address", "Address"],
                     ["pin", "KRA PIN (optional)"],
                   ] as const
                 ).map(([key, label]) => (
@@ -341,7 +351,7 @@ export default function AdminDocumentsPage() {
                     </select>
                   </label>
                   <label className="text-xs text-white/50">
-                    Amount paid (blank = full total)
+                    Amount paid (blank = full)
                     <input
                       value={amountPaid}
                       onChange={(e) => setAmountPaid(e.target.value)}
@@ -352,100 +362,130 @@ export default function AdminDocumentsPage() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-emerald-200/90">Line items</h2>
-              <label className="text-xs text-white/50 block">
-                Default section for new lines
-                <input
-                  value={defaultSection}
-                  onChange={(e) => setDefaultSection(e.target.value)}
-                  placeholder="e.g. Supply of desktop computer sets"
-                  className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
-                />
-              </label>
+            {/* Add line — pick or type */}
+            <section className="rounded-2xl border border-[#5046E5]/30 bg-[#5046E5]/5 p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-indigo-200">Add item</h2>
+              <p className="text-xs text-white/45">
+                Choose from the catalogue or a service, or type a custom item. Add extra specs in
+                details before adding to the document.
+              </p>
 
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="grid sm:grid-cols-2 gap-2">
                 <select
                   value={productPick}
-                  onChange={(e) => setProductPick(e.target.value)}
-                  className="flex-1 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                  onChange={(e) => loadProductIntoDraft(e.target.value)}
+                  className="rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                 >
-                  <option value="">Pick from catalogue…</option>
+                  <option value="">From catalogue…</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title}
-                      {p.price > 0 ? ` — ${formatKes(p.price)}` : " — quote"}
+                      {p.price > 0 ? ` — ${formatKes(p.price)}` : ""}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  onClick={addProduct}
-                  disabled={!productPick}
-                  className="rounded-lg bg-emerald-400 text-black font-semibold px-4 py-2 text-sm disabled:opacity-40"
-                >
-                  Add product
-                </button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={servicePick}
-                  onChange={(e) => setServicePick(e.target.value)}
-                  className="flex-1 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                  onChange={(e) => loadServiceIntoDraft(e.target.value)}
+                  className="rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                 >
-                  <option value="">Add service / delivery line…</option>
+                  <option value="">Or service preset…</option>
                   {SERVICE_LINE_PRESETS.map((s) => (
-                    <option key={s.description} value={s.description}>
-                      {s.description}
+                    <option key={s} value={s}>
+                      {s}
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  onClick={addService}
-                  disabled={!servicePick}
-                  className="rounded-lg border border-white/20 px-4 py-2 text-sm disabled:opacity-40"
-                >
-                  Add service
-                </button>
-                <button
-                  type="button"
-                  onClick={addBlank}
-                  className="rounded-lg border border-white/20 px-4 py-2 text-sm"
-                >
-                  Blank line
-                </button>
               </div>
 
+              <label className="text-xs text-white/50 block">
+                Item name *
+                <input
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  placeholder="Product or service name"
+                  className="mt-1 w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2.5 text-sm text-white"
+                />
+              </label>
+              <label className="text-xs text-white/50 block">
+                Extra details / specifications
+                <textarea
+                  value={draftDetails}
+                  onChange={(e) => setDraftDetails(e.target.value)}
+                  placeholder="e.g. Core i5, 8GB RAM, 512GB SSD, 22&quot; monitor, keyboard & mouse…"
+                  rows={3}
+                  className="mt-1 w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2.5 text-sm text-white"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-white/50">
+                  Qty
+                  <input
+                    type="number"
+                    min={0}
+                    value={draftQty}
+                    onChange={(e) => setDraftQty(Number(e.target.value))}
+                    className="mt-1 w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+                <label className="text-xs text-white/50">
+                  Unit price (KES)
+                  <input
+                    type="number"
+                    min={0}
+                    value={draftPrice}
+                    onChange={(e) => setDraftPrice(Number(e.target.value))}
+                    className="mt-1 w-full rounded-lg bg-black/50 border border-white/15 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+              </div>
+              <button
+                type="button"
+                onClick={addDraftLine}
+                disabled={!draftTitle.trim()}
+                className="w-full rounded-xl bg-[#5046E5] hover:bg-[#3B35B8] text-white font-semibold py-2.5 text-sm disabled:opacity-40 transition"
+              >
+                Add to document
+              </button>
+            </section>
+
+            {/* Lines on document */}
+            <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-indigo-200">
+                Lines on document ({lines.length})
+              </h2>
+              {lines.length === 0 && (
+                <p className="text-sm text-white/40">No items yet — add from the form above.</p>
+              )}
               <div className="space-y-3">
-                {lines.map((line) => (
+                {lines.map((line, idx) => (
                   <div
                     key={line.id}
-                    className="rounded-xl border border-white/10 p-3 space-y-2"
+                    className="rounded-xl border border-white/10 p-3 space-y-2 bg-black/20"
                   >
-                    <div className="grid sm:grid-cols-4 gap-2">
-                      <input
-                        value={line.section || ""}
-                        onChange={(e) => updateLine(line.id, { section: e.target.value })}
-                        placeholder="Section title"
-                        className="sm:col-span-3 rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
-                      />
-                      <input
-                        value={line.option || ""}
-                        onChange={(e) => updateLine(line.id, { option: e.target.value })}
-                        placeholder="Option A/B/C"
-                        className="rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
-                      />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-white/40">#{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(line.id)}
+                        className="text-xs text-red-300"
+                      >
+                        Remove
+                      </button>
                     </div>
-                    <textarea
+                    <input
                       value={line.description}
                       onChange={(e) => updateLine(line.id, { description: e.target.value })}
-                      placeholder="Item / specification"
-                      rows={2}
-                      className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                      className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm font-medium"
                     />
-                    <div className="grid grid-cols-3 gap-2 items-center">
+                    <textarea
+                      value={line.details || ""}
+                      onChange={(e) => updateLine(line.id, { details: e.target.value })}
+                      placeholder="More details / specs…"
+                      rows={2}
+                      className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm text-white/80"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
                       <label className="text-[10px] text-white/40">
                         Qty
                         <input
@@ -470,13 +510,6 @@ export default function AdminDocumentsPage() {
                           className="mt-0.5 w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
                         />
                       </label>
-                      <button
-                        type="button"
-                        onClick={() => removeLine(line.id)}
-                        className="text-xs text-red-300 self-end pb-2"
-                      >
-                        Remove
-                      </button>
                     </div>
                   </div>
                 ))}
@@ -485,15 +518,12 @@ export default function AdminDocumentsPage() {
 
             {type !== "cash_sale" && (
               <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-emerald-200/90">
-                  Payment terms & bank
-                </h2>
+                <h2 className="text-sm font-semibold text-indigo-200">Payment (optional)</h2>
                 <label className="text-xs text-white/50 block">
-                  Payment schedule
-                  <textarea
+                  Payment terms
+                  <input
                     value={paymentTerms}
                     onChange={(e) => setPaymentTerms(e.target.value)}
-                    rows={2}
                     className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                   />
                 </label>
@@ -527,22 +557,20 @@ export default function AdminDocumentsPage() {
             )}
 
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-              <h2 className="text-sm font-semibold text-emerald-200/90 mb-2">
-                Scope, terms and conditions
-              </h2>
+              <h2 className="text-sm font-semibold text-indigo-200 mb-2">Terms & notes</h2>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                rows={6}
+                rows={4}
                 className="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
               />
             </section>
           </div>
 
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sticky top-4">
-              <p className="text-xs uppercase tracking-wide text-white/40">Summary</p>
-              <p className="mt-2 text-3xl font-bold text-emerald-300 tabular-nums">
+              <p className="text-xs uppercase tracking-wide text-white/40">Total</p>
+              <p className="mt-2 text-3xl font-bold tabular-nums" style={{ color: "#a5b4fc" }}>
                 {formatKes(totals.total)}
               </p>
               <ul className="mt-3 space-y-1 text-sm text-white/60">
@@ -556,10 +584,6 @@ export default function AdminDocumentsPage() {
                     <span>{formatKes(totals.vat)}</span>
                   </li>
                 )}
-                <li className="flex justify-between">
-                  <span>Lines</span>
-                  <span>{lines.length}</span>
-                </li>
               </ul>
               <div className="mt-5 flex flex-col gap-2">
                 <button
@@ -567,35 +591,31 @@ export default function AdminDocumentsPage() {
                   onClick={() => setPreview((p) => !p)}
                   className="rounded-xl border border-white/20 py-2.5 text-sm font-medium"
                 >
-                  {preview ? "Hide preview" : "Preview document"}
+                  {preview ? "Hide preview" : "Preview"}
                 </button>
                 <button
                   type="button"
                   onClick={handlePrint}
                   disabled={lines.length === 0}
-                  className="rounded-xl bg-emerald-400 text-black py-2.5 text-sm font-bold disabled:opacity-40"
+                  className="rounded-xl bg-[#5046E5] text-white py-2.5 text-sm font-bold disabled:opacity-40"
                 >
                   Generate / Print
                 </button>
               </div>
-              <p className="mt-3 text-[11px] text-white/40 leading-relaxed">
-                Use section titles (e.g. Supply, Transportation) and Option A/B/C on lines to match
-                formal multi-option quotes. Print uses a white page only — no dark footer.
-              </p>
             </div>
           </div>
         </div>
       </div>
 
       <div
-        className={`${preview ? "block" : "hidden"} print:block bg-white print:bg-white py-8 print:py-0`}
+        className={`${preview ? "block" : "hidden"} print:block bg-white py-8 print:py-0`}
         style={{ backgroundColor: "#ffffff" }}
       >
         <div className="print:hidden max-w-[210mm] mx-auto mb-4 px-4 flex justify-end">
           <button
             type="button"
             onClick={handlePrint}
-            className="rounded-lg bg-emerald-500 text-black font-semibold px-4 py-2 text-sm"
+            className="rounded-lg bg-[#5046E5] text-white font-semibold px-4 py-2 text-sm"
           >
             Print this document
           </button>
@@ -610,7 +630,6 @@ export default function AdminDocumentsPage() {
           html,
           body {
             background: #ffffff !important;
-            color: #0f172a !important;
             margin: 0 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
