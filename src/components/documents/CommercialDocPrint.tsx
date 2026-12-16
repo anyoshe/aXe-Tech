@@ -50,18 +50,12 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
             </p>
             <p className="mt-2 text-sm font-semibold text-slate-800">{doc.number}</p>
             <p className="text-xs text-slate-500 mt-1">Date: {doc.date}</p>
-            {doc.type === "quotation" && (
-              <p className="text-xs text-slate-500">
-                Validity: {doc.validUntil || "14 days"}
-              </p>
-            )}
-            <p className="text-xs text-slate-500">Currency: KES (KSh)</p>
           </div>
         </div>
 
         {/* Parties — former layout */}
-        <div className="mt-6 grid grid-cols-2 gap-6">
-          <div className="rounded-xl bg-slate-50 border border-slate-100 p-4">
+        <div className="mt-6 grid grid-cols-2 gap-6 items-stretch">
+          <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 h-full">
             <p
               className="text-[10px] font-semibold uppercase tracking-wider"
               style={{ color: BRAND_BLUE }}
@@ -78,7 +72,7 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
               <p className="text-xs text-slate-500 mt-1">PIN: {doc.customer.pin}</p>
             )}
           </div>
-          <div className="rounded-xl border border-slate-100 p-4 text-sm text-slate-600">
+          <div className="rounded-xl border border-slate-100 p-4 text-sm text-slate-600 h-full">
             <p
               className="text-[10px] font-semibold uppercase tracking-wider mb-1"
               style={{ color: BRAND_BLUE }}
@@ -88,6 +82,17 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
             <p className="font-medium text-slate-800">{COMPANY.legalName}</p>
             <p className="text-xs text-slate-500">{COMPANY.address}</p>
             <p className="text-xs text-slate-500">{COMPANY.phone}</p>
+            <div className="mt-2 pt-2 border-t border-slate-100 space-y-0.5">
+              {doc.type === "quotation" && (
+                <p className="text-xs text-slate-600">
+                  <span className="font-medium text-slate-800">Validity:</span>{" "}
+                  {doc.validUntil || "14 days"}
+                </p>
+              )}
+              <p className="text-xs text-slate-600">
+                <span className="font-medium text-slate-800">Currency:</span> KES (KSh)
+              </p>
+            </div>
             {doc.type === "cash_sale" && (
               <p className="mt-2">
                 <span className="font-medium text-slate-800">Payment:</span>{" "}
