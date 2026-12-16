@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
@@ -24,6 +24,17 @@ type Product = {
   price: number;
   short?: string;
   description?: string;
+};
+
+type SavedDoc = {
+  id: string;
+  doc_type: string;
+  doc_number: string;
+  doc_date: string;
+  customer?: { name?: string };
+  total?: number;
+  status?: string;
+  created_at?: string;
 };
 
 function uid() {
@@ -65,6 +76,11 @@ export default function AdminDocumentsPage() {
   const [draftIsOption, setDraftIsOption] = useState(false);
   const [draftOptionLabel, setDraftOptionLabel] = useState("");
   const [preview, setPreview] = useState(false);
+  const [savedDocs, setSavedDocs] = useState<SavedDoc[]>([]);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [listHint, setListHint] = useState<string | null>(null);
+  const skipNumberRegen = useRef(false);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/partners/login");
@@ -83,11 +99,30 @@ export default function AdminDocumentsPage() {
       .catch(() => setProducts([]));
   }, []);
 
-  // Self-generate document number when type changes or first load
+  async function loadSavedDocs() {
+    try {
+      const r = await fetch("/api/documents");
+      const d = await r.json();
+      setSavedDocs(d.documents || []);
+      if (d.hint) setListHint(d.hint);
+      else setListHint(null);
+    } catch {
+      setSavedDocs([]);
+    }
+  }
+
   useEffect(() => {
+    if (session?.user?.role === "admin") loadSavedDocs();
+  }, [session]);
+
+  // Self-generate document number when type changes (unless loading a saved doc)
+  useEffect(() => {
+    if (skipNumberRegen.current) {
+      skipNumberRegen.current = false;
+      return;
+    }
     setNumber(generateDocNumber(type));
     setNotes(DEFAULT_TERMS[type]);
-    // Invoice / cash sale: all lines are billable
     if (type !== "quotation") {
       setLines((prev) =>
         prev.map((l) => ({ ...l, isOption: false, optionLabel: undefined }))
@@ -202,10 +237,89 @@ export default function AdminDocumentsPage() {
   const removeLine = (id: string) =>
     setLines((prev) => prev.filter((l) => l.id !== id));
 
-  const handlePrint = () => {
+  async function saveDocument(): Promise<boolean> {
+    if (lines.length === 0) {
+      setSaveMsg("Add at least one line before saving.");
+      return false;
+    }
+    setSaving(true);
+    setSaveMsg(null);
+    try {
+      const r = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ document: doc }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        setSaveMsg(d.error || "Save failed");
+        setSaving(false);
+        return false;
+      }
+      setSaveMsg(
+        d.updated
+          ? `Updated ${doc.number} in database`
+          : `Saved ${doc.number} to database`
+      );
+      await loadSavedDocs();
+      setSaving(false);
+      return true;
+    } catch {
+      setSaveMsg("Network error while saving");
+      setSaving(false);
+      return false;
+    }
+  }
+
+  const handlePrint = async () => {
+    const ok = await saveDocument();
+    if (!ok) return;
     setPreview(true);
-    setTimeout(() => window.print(), 250);
+    setTimeout(() => window.print(), 300);
   };
+
+  async function openSaved(id: string) {
+    const r = await fetch(`/api/documents/${id}`);
+    const d = await r.json();
+    if (!r.ok || !d.document) {
+      setSaveMsg(d.error || "Could not load document");
+      return;
+    }
+    const loaded = d.document as CommercialDocument;
+    skipNumberRegen.current = true;
+    setType(loaded.type);
+    // avoid useEffect regenerating number wiping load — set after small delay by batching
+    setNumber(loaded.number);
+    setDate(loaded.date);
+    setValidUntil(loaded.validUntil || "");
+    setCustomer({
+      name: loaded.customer?.name || "",
+      phone: loaded.customer?.phone || "",
+      email: loaded.customer?.email || "",
+      address: loaded.customer?.address || "",
+      pin: loaded.customer?.pin || "",
+    });
+    setLines(loaded.lines || []);
+    setNotes(loaded.notes || DEFAULT_TERMS[loaded.type]);
+    setIncludeVat(!!loaded.includeVat);
+    setPaymentTerms(loaded.paymentTerms || DEFAULT_PAYMENT_TERMS);
+    setBankName(loaded.bankName || "");
+    setBankAccountName(loaded.bankAccountName || "");
+    setBankAccountNumber(loaded.bankAccountNumber || "");
+    setPaymentMethod(loaded.paymentMethod || "Cash");
+    setAmountPaid(
+      loaded.amountPaid != null ? String(loaded.amountPaid) : ""
+    );
+    setPreview(true);
+    setNumber(loaded.number);
+    setSaveMsg(`Loaded ${loaded.number}`);
+  }
+
+  async function deleteSaved(id: string, num: string) {
+    if (!confirm(`Delete saved document ${num}?`)) return;
+    await fetch(`/api/documents/${id}`, { method: "DELETE" });
+    loadSavedDocs();
+  }
 
   const newNumber = () => setNumber(generateDocNumber(type));
 
@@ -675,13 +789,75 @@ export default function AdminDocumentsPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => saveDocument()}
+                  disabled={lines.length === 0 || saving}
+                  className="rounded-xl border border-[#5046E5]/50 text-indigo-100 py-2.5 text-sm font-semibold disabled:opacity-40"
+                >
+                  {saving ? "Saving…" : "Save to database"}
+                </button>
+                <button
+                  type="button"
                   onClick={handlePrint}
-                  disabled={lines.length === 0}
+                  disabled={lines.length === 0 || saving}
                   className="rounded-xl bg-[#5046E5] text-white py-2.5 text-sm font-bold disabled:opacity-40"
                 >
-                  Generate / Print
+                  Save & Print
                 </button>
               </div>
+              {saveMsg && (
+                <p className="mt-3 text-xs text-indigo-200/90 leading-relaxed">{saveMsg}</p>
+              )}
+            </div>
+
+            {/* Saved documents */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="text-sm font-semibold text-indigo-200">Saved documents</h2>
+                <button
+                  type="button"
+                  onClick={loadSavedDocs}
+                  className="text-[11px] text-white/50 hover:text-white/80"
+                >
+                  Refresh
+                </button>
+              </div>
+              {listHint && (
+                <p className="text-[11px] text-amber-200/80 mb-2 leading-relaxed">{listHint}</p>
+              )}
+              {savedDocs.length === 0 ? (
+                <p className="text-xs text-white/40">No saved documents yet.</p>
+              ) : (
+                <ul className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {savedDocs.map((s) => (
+                    <li
+                      key={s.id}
+                      className="rounded-lg border border-white/10 px-3 py-2 text-xs flex items-start justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        className="text-left min-w-0 flex-1"
+                        onClick={() => openSaved(s.id)}
+                      >
+                        <span className="font-semibold text-white/90">{s.doc_number}</span>
+                        <span className="text-white/40"> · {s.doc_type}</span>
+                        <span className="block text-white/50 truncate">
+                          {s.customer?.name || "—"} ·{" "}
+                          {s.total != null
+                            ? formatKes(Number(s.total))
+                            : ""}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="text-red-300/80 shrink-0"
+                        onClick={() => deleteSaved(s.id, s.doc_number)}
+                      >
+                        Del
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>

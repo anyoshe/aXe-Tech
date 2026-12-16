@@ -235,3 +235,14 @@ HP EliteBook reference (spec only — do not publish manufacturer photos without
 - https://support.hp.com/emea_africa-en/product/product-specs/hp-elitebook-840-g6-notebook-pc/26609796/
 
 Upload original stock photos via admin into Supabase Storage.
+
+## Commercial documents (quotations / invoices / cash sales)
+
+Run in SQL Editor:
+
+```text
+supabase/commercial-documents.sql
+```
+
+Then use **Admin → Documents** (`/admin/documents`). Save & Print stores the document in Supabase.
+
