@@ -5,6 +5,7 @@ export function adminCrmNav(active: string) {
     { href: "/admin/leads", label: "Leads" },
     { href: "/admin/partners", label: "Partners" },
     { href: "/admin/quotes", label: "Quotes" },
+    { href: "/admin/documents", label: "Documents" },
     { href: "/admin/deals", label: "Deals" },
     { href: "/admin/jobs", label: "Jobs" },
     { href: "/admin/tickets", label: "Tickets" },
