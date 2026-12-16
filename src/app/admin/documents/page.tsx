@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import { adminCrmNav } from "@/lib/admin-nav";
 import CommercialDocPrint from "@/components/documents/CommercialDocPrint";
 import {
+  DEFAULT_PAYMENT_TERMS,
   DEFAULT_TERMS,
   SERVICE_LINE_PRESETS,
   docTotals,
@@ -22,7 +23,6 @@ type Product = {
   title: string;
   price: number;
   category?: string;
-  short?: string;
 };
 
 function uid() {
@@ -34,7 +34,7 @@ export default function AdminDocumentsPage() {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [type, setType] = useState<DocType>("quotation");
-  const [number, setNumber] = useState(nextDocNumber("quotation"));
+  const [number, setNumber] = useState(nextDocNumber("quotation", 345));
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState("");
   const [customer, setCustomer] = useState({
@@ -49,8 +49,16 @@ export default function AdminDocumentsPage() {
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [amountPaid, setAmountPaid] = useState("");
   const [includeVat, setIncludeVat] = useState(false);
+  const [paymentTerms, setPaymentTerms] = useState(DEFAULT_PAYMENT_TERMS);
+  const [intro, setIntro] = useState(
+    "Please review the options below. Confirm any outstanding components before accepting."
+  );
+  const [bankName, setBankName] = useState("DTB Bank");
+  const [bankAccountName, setBankAccountName] = useState("Anyoka Eliud James Anyoka");
+  const [bankAccountNumber, setBankAccountNumber] = useState("0845427906001");
   const [productPick, setProductPick] = useState("");
   const [servicePick, setServicePick] = useState("");
+  const [defaultSection, setDefaultSection] = useState("Supply");
   const [preview, setPreview] = useState(false);
 
   useEffect(() => {
@@ -71,7 +79,6 @@ export default function AdminDocumentsPage() {
   }, []);
 
   useEffect(() => {
-    setNumber(nextDocNumber(type));
     setNotes(DEFAULT_TERMS[type]);
   }, [type]);
 
@@ -93,6 +100,11 @@ export default function AdminDocumentsPage() {
           : undefined,
       includeVat,
       vatRate: 0.16,
+      paymentTerms: type !== "cash_sale" ? paymentTerms : undefined,
+      bankName: type !== "cash_sale" ? bankName : undefined,
+      bankAccountName: type !== "cash_sale" ? bankAccountName : undefined,
+      bankAccountNumber: type !== "cash_sale" ? bankAccountNumber : undefined,
+      intro: type === "quotation" ? intro : undefined,
     }),
     [
       type,
@@ -105,6 +117,11 @@ export default function AdminDocumentsPage() {
       paymentMethod,
       amountPaid,
       includeVat,
+      paymentTerms,
+      bankName,
+      bankAccountName,
+      bankAccountNumber,
+      intro,
     ]
   );
 
@@ -118,13 +135,14 @@ export default function AdminDocumentsPage() {
       {
         id: uid(),
         productId: p.id,
+        section: defaultSection,
         description: p.title,
         qty: 1,
         unitPrice: Number(p.price) > 0 ? Number(p.price) : 0,
       },
     ]);
     setProductPick("");
-  }, [productPick, products]);
+  }, [productPick, products, defaultSection]);
 
   const addService = useCallback(() => {
     const s = SERVICE_LINE_PRESETS.find((x) => x.description === servicePick);
@@ -133,18 +151,25 @@ export default function AdminDocumentsPage() {
       ...prev,
       {
         id: uid(),
+        section: defaultSection,
         description: s.description,
         qty: 1,
         unitPrice: s.unitPrice,
       },
     ]);
     setServicePick("");
-  }, [servicePick]);
+  }, [servicePick, defaultSection]);
 
   const addBlank = () =>
     setLines((prev) => [
       ...prev,
-      { id: uid(), description: "", qty: 1, unitPrice: 0 },
+      {
+        id: uid(),
+        section: defaultSection,
+        description: "",
+        qty: 1,
+        unitPrice: 0,
+      },
     ]);
 
   const updateLine = (id: string, patch: Partial<DocLine>) =>
@@ -155,7 +180,7 @@ export default function AdminDocumentsPage() {
 
   const handlePrint = () => {
     setPreview(true);
-    setTimeout(() => window.print(), 200);
+    setTimeout(() => window.print(), 250);
   };
 
   if (status === "loading" || !session) {
@@ -167,14 +192,17 @@ export default function AdminDocumentsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0f14] text-white">
-      <Navbar />
+    <div className="min-h-screen bg-[#0a0f14] text-white print:bg-white">
+      <div className="print:hidden">
+        <Navbar />
+      </div>
+
       <div className="print:hidden max-w-6xl mx-auto px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold">Documents</h1>
             <p className="text-sm text-white/50 mt-1">
-              Quotation · Invoice · Cash sale — pick products or type lines, then print
+              Quotation · Invoice · Cash sale — structured like formal GetAxe supply quotes
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -201,7 +229,6 @@ export default function AdminDocumentsPage() {
           </div>
         </div>
 
-        {/* CRM nav strip */}
         <div className="flex flex-wrap gap-2 mb-6 text-xs">
           {adminCrmNav("documents").map((item) => (
             <a
@@ -219,7 +246,6 @@ export default function AdminDocumentsPage() {
         </div>
 
         <div className="grid lg:grid-cols-5 gap-6">
-          {/* Form */}
           <div className="lg:col-span-3 space-y-5">
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
               <h2 className="text-sm font-semibold text-emerald-200/90">Document</h2>
@@ -243,11 +269,11 @@ export default function AdminDocumentsPage() {
                 </label>
                 {type === "quotation" && (
                   <label className="text-xs text-white/50">
-                    Valid until
+                    Validity (e.g. 14 days / date)
                     <input
-                      type="date"
                       value={validUntil}
                       onChange={(e) => setValidUntil(e.target.value)}
+                      placeholder="14 days"
                       className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                     />
                   </label>
@@ -259,23 +285,34 @@ export default function AdminDocumentsPage() {
                   checked={includeVat}
                   onChange={(e) => setIncludeVat(e.target.checked)}
                 />
-                Include VAT 16%
+                Include VAT 16% on document
               </label>
+              {type === "quotation" && (
+                <label className="text-xs text-white/50 block">
+                  Intro note (under parties)
+                  <textarea
+                    value={intro}
+                    onChange={(e) => setIntro(e.target.value)}
+                    rows={2}
+                    className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+              )}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-emerald-200/90">Customer</h2>
+              <h2 className="text-sm font-semibold text-emerald-200/90">Customer (Quote to)</h2>
               <div className="grid sm:grid-cols-2 gap-3">
                 {(
                   [
                     ["name", "Name / organisation"],
                     ["phone", "Phone"],
                     ["email", "Email"],
-                    ["address", "Address"],
+                    ["address", "Address / location"],
                     ["pin", "KRA PIN (optional)"],
                   ] as const
                 ).map(([key, label]) => (
-                  <label key={key} className="text-xs text-white/50 sm:col-span-1">
+                  <label key={key} className="text-xs text-white/50">
                     {label}
                     <input
                       value={customer[key]}
@@ -308,7 +345,6 @@ export default function AdminDocumentsPage() {
                     <input
                       value={amountPaid}
                       onChange={(e) => setAmountPaid(e.target.value)}
-                      placeholder={String(totals.total || "")}
                       className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                     />
                   </label>
@@ -318,6 +354,15 @@ export default function AdminDocumentsPage() {
 
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
               <h2 className="text-sm font-semibold text-emerald-200/90">Line items</h2>
+              <label className="text-xs text-white/50 block">
+                Default section for new lines
+                <input
+                  value={defaultSection}
+                  onChange={(e) => setDefaultSection(e.target.value)}
+                  placeholder="e.g. Supply of desktop computer sets"
+                  className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                />
+              </label>
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
@@ -349,7 +394,7 @@ export default function AdminDocumentsPage() {
                   onChange={(e) => setServicePick(e.target.value)}
                   className="flex-1 rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
                 >
-                  <option value="">Add service line…</option>
+                  <option value="">Add service / delivery line…</option>
                   {SERVICE_LINE_PRESETS.map((s) => (
                     <option key={s.description} value={s.description}>
                       {s.description}
@@ -373,64 +418,127 @@ export default function AdminDocumentsPage() {
                 </button>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {lines.map((line) => (
                   <div
                     key={line.id}
-                    className="grid grid-cols-12 gap-2 items-start rounded-xl border border-white/10 p-2"
+                    className="rounded-xl border border-white/10 p-3 space-y-2"
                   >
-                    <input
+                    <div className="grid sm:grid-cols-4 gap-2">
+                      <input
+                        value={line.section || ""}
+                        onChange={(e) => updateLine(line.id, { section: e.target.value })}
+                        placeholder="Section title"
+                        className="sm:col-span-3 rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                      />
+                      <input
+                        value={line.option || ""}
+                        onChange={(e) => updateLine(line.id, { option: e.target.value })}
+                        placeholder="Option A/B/C"
+                        className="rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                      />
+                    </div>
+                    <textarea
                       value={line.description}
-                      onChange={(e) =>
-                        updateLine(line.id, { description: e.target.value })
-                      }
-                      placeholder="Description"
-                      className="col-span-12 sm:col-span-6 rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                      onChange={(e) => updateLine(line.id, { description: e.target.value })}
+                      placeholder="Item / specification"
+                      rows={2}
+                      className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
                     />
-                    <input
-                      type="number"
-                      min={0}
-                      value={line.qty}
-                      onChange={(e) =>
-                        updateLine(line.id, { qty: Number(e.target.value) })
-                      }
-                      className="col-span-3 sm:col-span-2 rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
-                      title="Qty"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={line.unitPrice}
-                      onChange={(e) =>
-                        updateLine(line.id, { unitPrice: Number(e.target.value) })
-                      }
-                      className="col-span-6 sm:col-span-3 rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
-                      title="Unit price"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeLine(line.id)}
-                      className="col-span-3 sm:col-span-1 text-xs text-red-300 py-1.5"
-                    >
-                      Remove
-                    </button>
+                    <div className="grid grid-cols-3 gap-2 items-center">
+                      <label className="text-[10px] text-white/40">
+                        Qty
+                        <input
+                          type="number"
+                          min={0}
+                          value={line.qty}
+                          onChange={(e) =>
+                            updateLine(line.id, { qty: Number(e.target.value) })
+                          }
+                          className="mt-0.5 w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                        />
+                      </label>
+                      <label className="text-[10px] text-white/40">
+                        Unit price
+                        <input
+                          type="number"
+                          min={0}
+                          value={line.unitPrice}
+                          onChange={(e) =>
+                            updateLine(line.id, { unitPrice: Number(e.target.value) })
+                          }
+                          className="mt-0.5 w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1.5 text-sm"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(line.id)}
+                        className="text-xs text-red-300 self-end pb-2"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
             </section>
 
+            {type !== "cash_sale" && (
+              <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 space-y-3">
+                <h2 className="text-sm font-semibold text-emerald-200/90">
+                  Payment terms & bank
+                </h2>
+                <label className="text-xs text-white/50 block">
+                  Payment schedule
+                  <textarea
+                    value={paymentTerms}
+                    onChange={(e) => setPaymentTerms(e.target.value)}
+                    rows={2}
+                    className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                  />
+                </label>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <label className="text-xs text-white/50">
+                    Bank
+                    <input
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                    />
+                  </label>
+                  <label className="text-xs text-white/50">
+                    Account name
+                    <input
+                      value={bankAccountName}
+                      onChange={(e) => setBankAccountName(e.target.value)}
+                      className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                    />
+                  </label>
+                  <label className="text-xs text-white/50">
+                    Account number
+                    <input
+                      value={bankAccountNumber}
+                      onChange={(e) => setBankAccountNumber(e.target.value)}
+                      className="mt-1 w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
+                    />
+                  </label>
+                </div>
+              </section>
+            )}
+
             <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-              <h2 className="text-sm font-semibold text-emerald-200/90 mb-2">Terms & notes</h2>
+              <h2 className="text-sm font-semibold text-emerald-200/90 mb-2">
+                Scope, terms and conditions
+              </h2>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                rows={4}
+                rows={6}
                 className="w-full rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-sm text-white"
               />
             </section>
           </div>
 
-          {/* Summary + actions */}
           <div className="lg:col-span-2 space-y-4">
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sticky top-4">
               <p className="text-xs uppercase tracking-wide text-white/40">Summary</p>
@@ -471,19 +579,17 @@ export default function AdminDocumentsPage() {
                 </button>
               </div>
               <p className="mt-3 text-[11px] text-white/40 leading-relaxed">
-                Opens the browser print dialog. Choose Save as PDF or your printer. Document is not
-                stored on the server yet — print or save PDF when ready.
+                Use section titles (e.g. Supply, Transportation) and Option A/B/C on lines to match
+                formal multi-option quotes. Print uses a white page only — no dark footer.
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Preview / print surface */}
       <div
-        className={`${
-          preview ? "block" : "hidden"
-        } print:block bg-slate-200 print:bg-white py-8 print:py-0`}
+        className={`${preview ? "block" : "hidden"} print:block bg-white print:bg-white py-8 print:py-0`}
+        style={{ backgroundColor: "#ffffff" }}
       >
         <div className="print:hidden max-w-[210mm] mx-auto mb-4 px-4 flex justify-end">
           <button
@@ -494,13 +600,21 @@ export default function AdminDocumentsPage() {
             Print this document
           </button>
         </div>
-        <div className="shadow-2xl print:shadow-none max-w-[210mm] mx-auto">
+        <div className="max-w-[210mm] mx-auto bg-white">
           <CommercialDocPrint doc={doc} />
         </div>
       </div>
 
       <style jsx global>{`
         @media print {
+          html,
+          body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
           body * {
             visibility: hidden;
           }
@@ -513,6 +627,7 @@ export default function AdminDocumentsPage() {
             left: 0;
             top: 0;
             width: 100%;
+            background: #ffffff !important;
           }
           nav,
           .print\\:hidden {
