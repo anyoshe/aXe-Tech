@@ -34,12 +34,12 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={COMPANY.logo} alt="GetAxe" className="h-12 w-12 object-contain" />
             <div>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">{COMPANY.legalName}</h1>
-              <p className="text-xs text-slate-500 mt-0.5">{COMPANY.tagline}</p>
-              <p className="text-xs text-slate-500 mt-2">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 leading-tight">{COMPANY.legalName}</h1>
+              <p className="text-xs text-slate-500 leading-snug mt-0.5">{COMPANY.tagline}</p>
+              <p className="text-xs text-slate-500 leading-snug mt-0.5">
                 {COMPANY.phone} · {COMPANY.email}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 leading-snug">
                 {COMPANY.web} · {COMPANY.address}
               </p>
             </div>
@@ -48,8 +48,8 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
             <p className="text-2xl font-bold uppercase tracking-wide" style={{ color: BRAND_BLUE }}>
               {title}
             </p>
-            <p className="mt-2 text-sm font-semibold text-slate-800">{doc.number}</p>
-            <p className="text-xs text-slate-500 mt-1">Date: {doc.date}</p>
+            <p className="mt-1 text-sm font-semibold text-slate-800 leading-snug">{doc.number}</p>
+            <p className="text-xs text-slate-500 leading-snug">Date: {doc.date}</p>
           </div>
         </div>
 
@@ -80,8 +80,6 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
               Quoted by
             </p>
             <p className="font-medium text-slate-800">{COMPANY.legalName}</p>
-            <p className="text-xs text-slate-500">{COMPANY.address}</p>
-            <p className="text-xs text-slate-500">{COMPANY.phone}</p>
             <div className="mt-2 pt-2 border-t border-slate-100 space-y-0.5">
               {doc.type === "quotation" && (
                 <p className="text-xs text-slate-600">
