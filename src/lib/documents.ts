@@ -115,12 +115,17 @@ export function generateDocNumber(type: DocType): string {
 }
 
 export const DEFAULT_TERMS: Record<DocType, string> = {
-  quotation:
-    "This quotation is indicative and valid as stated. Final pricing, configuration and availability are confirmed on order. Goods remain the property of GetAxe Technologies Ltd until payment is received in full.",
+  quotation: `• This quotation covers supply of the listed items, together with any separately selected items expressly priced above.
+• Alternative options (if shown) are mutually exclusive. The customer is to select one option; quantities and totals must be revised if a different quantity is required.
+• Installation, deployment, user training and ongoing technical support are excluded unless separately quoted and accepted in writing.
+• Operating systems listed as Ubuntu or DOS do not include Windows. Installation labour and a genuine Windows licence are itemised separately when required.
+• Supplier/manufacturer warranty: typically one year unless stated otherwise. Warranty documents are handed over with the equipment where applicable.
+• Delivery period: within 14 working days from order confirmation unless otherwise agreed. Quotation validity as stated on this document. Prices are exclusive of applicable VAT unless VAT is shown.
+• Payment terms as stated. Please use the quotation number as the payment reference.`,
   invoice:
-    "Payment is due as agreed. Goods remain the property of GetAxe Technologies Ltd until payment is received in full. Please use the invoice number as payment reference.",
+    "Payment is due as agreed. Goods remain the property of GetAxe Technologies Ltd until payment is received in full. Please use the invoice number as payment reference. Warranty and returns are subject to the terms agreed at sale.",
   cash_sale:
-    "Goods sold are not returnable except where defective and reported within 7 days with proof of purchase. Warranty terms apply as stated.",
+    "Goods sold are not returnable except where defective and reported within 7 days with proof of purchase. Warranty terms apply as stated on the product or in the notes above.",
 };
 
 export const DEFAULT_PAYMENT_TERMS =

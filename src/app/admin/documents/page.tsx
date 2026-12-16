@@ -63,8 +63,8 @@ export default function AdminDocumentsPage() {
   const [includeVat, setIncludeVat] = useState(false);
   const [paymentTerms, setPaymentTerms] = useState(DEFAULT_PAYMENT_TERMS);
   const [bankName, setBankName] = useState("DTB Bank");
-  const [bankAccountName, setBankAccountName] = useState("");
-  const [bankAccountNumber, setBankAccountNumber] = useState("");
+  const [bankAccountName, setBankAccountName] = useState("Anyoka Eliud James Anyoka");
+  const [bankAccountNumber, setBankAccountNumber] = useState("0845427906001");
   const [productPick, setProductPick] = useState("");
   const [servicePick, setServicePick] = useState("");
   /** Draft line before adding (catalogue, service, or fully custom) */
@@ -80,6 +80,7 @@ export default function AdminDocumentsPage() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [listHint, setListHint] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const skipNumberRegen = useRef(false);
 
   useEffect(() => {
@@ -287,6 +288,7 @@ export default function AdminDocumentsPage() {
     }
     const loaded = d.document as CommercialDocument;
     skipNumberRegen.current = true;
+    setEditingId(id);
     setType(loaded.type);
     // avoid useEffect regenerating number wiping load — set after small delay by batching
     setNumber(loaded.number);
@@ -342,10 +344,15 @@ export default function AdminDocumentsPage() {
           <div>
             <h1 className="text-2xl font-bold">Documents</h1>
             <p className="text-sm text-white/50 mt-1">
-              Pick a product or type a custom line · add details · print
+              Pick a product or type a custom line · add details · save &amp; print
             </p>
+            {editingId && (
+              <p className="mt-2 text-xs text-indigo-200 bg-[#5046E5]/20 border border-[#5046E5]/30 rounded-lg px-3 py-1.5 inline-block">
+                Editing saved document <strong>{number}</strong> — change fields then Save to update
+              </p>
+            )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 items-center">
             {(
               [
                 ["quotation", "Quotation"],
@@ -356,7 +363,10 @@ export default function AdminDocumentsPage() {
               <button
                 key={k}
                 type="button"
-                onClick={() => setType(k)}
+                onClick={() => {
+                  setEditingId(null);
+                  setType(k);
+                }}
                 className={`rounded-full px-4 py-1.5 text-sm font-medium border transition ${
                   type === k
                     ? "bg-[#5046E5] text-white border-[#6366f1]"
@@ -366,6 +376,21 @@ export default function AdminDocumentsPage() {
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                setLines([]);
+                setCustomer({ name: "", phone: "", email: "", address: "", pin: "" });
+                setNumber(generateDocNumber(type));
+                setNotes(DEFAULT_TERMS[type]);
+                setPreview(false);
+                setSaveMsg(null);
+              }}
+              className="rounded-full px-4 py-1.5 text-sm font-medium border border-white/20 text-white/80 hover:bg-white/5"
+            >
+              + New document
+            </button>
           </div>
         </div>
 
@@ -793,7 +818,7 @@ export default function AdminDocumentsPage() {
                   disabled={lines.length === 0 || saving}
                   className="rounded-xl border border-[#5046E5]/50 text-indigo-100 py-2.5 text-sm font-semibold disabled:opacity-40"
                 >
-                  {saving ? "Saving…" : "Save to database"}
+                  {saving ? "Saving…" : editingId ? "Save changes" : "Save to database"}
                 </button>
                 <button
                   type="button"
@@ -840,12 +865,16 @@ export default function AdminDocumentsPage() {
                       >
                         <span className="font-semibold text-white/90">{s.doc_number}</span>
                         <span className="text-white/40"> · {s.doc_type}</span>
+                        {editingId === s.id && (
+                          <span className="ml-1 text-[10px] text-indigo-300">· editing</span>
+                        )}
                         <span className="block text-white/50 truncate">
                           {s.customer?.name || "—"} ·{" "}
                           {s.total != null
                             ? formatKes(Number(s.total))
                             : ""}
                         </span>
+                        <span className="block text-[10px] text-indigo-300/80 mt-0.5">Click to edit / reprint</span>
                       </button>
                       <button
                         type="button"
