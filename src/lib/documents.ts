@@ -12,6 +12,14 @@ export type DocLine = {
   qty: number;
   unitPrice: number;
   unit?: string;
+  /**
+   * When true (typically on quotations), this line is an alternative option.
+   * It is shown for the customer to choose and does NOT add into document totals.
+   * Invoices / cash sales should use isOption: false so lines total.
+   */
+  isOption?: boolean;
+  /** Label e.g. A, B, C */
+  optionLabel?: string;
 };
 
 export type DocParty = {
@@ -70,8 +78,13 @@ export function lineTotal(line: DocLine): number {
   return (Number(line.qty) || 0) * (Number(line.unitPrice) || 0);
 }
 
+/** Only non-option lines count toward totals (options are choices, not a sum). */
+export function billableLines(lines: DocLine[]): DocLine[] {
+  return lines.filter((l) => !l.isOption);
+}
+
 export function subtotal(lines: DocLine[]): number {
-  return lines.reduce((s, l) => s + lineTotal(l), 0);
+  return billableLines(lines).reduce((s, l) => s + lineTotal(l), 0);
 }
 
 export function docTotals(doc: CommercialDocument) {

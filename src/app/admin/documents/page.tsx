@@ -62,6 +62,8 @@ export default function AdminDocumentsPage() {
   const [draftQty, setDraftQty] = useState(1);
   const [draftPrice, setDraftPrice] = useState(0);
   const [draftProductId, setDraftProductId] = useState<string | undefined>();
+  const [draftIsOption, setDraftIsOption] = useState(false);
+  const [draftOptionLabel, setDraftOptionLabel] = useState("");
   const [preview, setPreview] = useState(false);
 
   useEffect(() => {
@@ -85,6 +87,13 @@ export default function AdminDocumentsPage() {
   useEffect(() => {
     setNumber(generateDocNumber(type));
     setNotes(DEFAULT_TERMS[type]);
+    // Invoice / cash sale: all lines are billable
+    if (type !== "quotation") {
+      setLines((prev) =>
+        prev.map((l) => ({ ...l, isOption: false, optionLabel: undefined }))
+      );
+      setDraftIsOption(false);
+    }
   }, [type]);
 
   const doc: CommercialDocument = useMemo(
@@ -160,6 +169,8 @@ export default function AdminDocumentsPage() {
     setDraftQty(1);
     setDraftPrice(0);
     setDraftProductId(undefined);
+    setDraftIsOption(false);
+    setDraftOptionLabel("");
     setProductPick("");
     setServicePick("");
   };
@@ -167,6 +178,8 @@ export default function AdminDocumentsPage() {
   const addDraftLine = () => {
     const title = draftTitle.trim();
     if (!title) return;
+    // Invoices / cash sales always bill the line; options only on quotations
+    const asOption = type === "quotation" && draftIsOption;
     setLines((prev) => [
       ...prev,
       {
@@ -176,6 +189,8 @@ export default function AdminDocumentsPage() {
         details: draftDetails.trim() || undefined,
         qty: Number(draftQty) || 1,
         unitPrice: Number(draftPrice) || 0,
+        isOption: asOption,
+        optionLabel: asOption ? (draftOptionLabel.trim() || undefined) : undefined,
       },
     ]);
     clearDraft();
@@ -439,6 +454,34 @@ export default function AdminDocumentsPage() {
                   />
                 </label>
               </div>
+              {type === "quotation" && (
+                <div className="flex flex-wrap items-center gap-4 rounded-xl border border-white/10 bg-black/30 px-3 py-2.5">
+                  <label className="flex items-center gap-2 text-sm text-white/80">
+                    <input
+                      type="checkbox"
+                      checked={draftIsOption}
+                      onChange={(e) => setDraftIsOption(e.target.checked)}
+                    />
+                    Offer as option (customer chooses — not added to total)
+                  </label>
+                  {draftIsOption && (
+                    <label className="text-xs text-white/50 flex items-center gap-2">
+                      Label
+                      <input
+                        value={draftOptionLabel}
+                        onChange={(e) => setDraftOptionLabel(e.target.value)}
+                        placeholder="A / B / C"
+                        className="w-20 rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-sm text-white"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              {type !== "quotation" && (
+                <p className="text-[11px] text-white/40">
+                  Invoice and cash sale lines are always billed (included in total).
+                </p>
+              )}
               <button
                 type="button"
                 onClick={addDraftLine}
@@ -511,6 +554,38 @@ export default function AdminDocumentsPage() {
                         />
                       </label>
                     </div>
+                    {type === "quotation" && (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <label className="flex items-center gap-2 text-xs text-white/70">
+                          <input
+                            type="checkbox"
+                            checked={!!line.isOption}
+                            onChange={(e) =>
+                              updateLine(line.id, {
+                                isOption: e.target.checked,
+                                optionLabel: e.target.checked
+                                  ? line.optionLabel || ""
+                                  : undefined,
+                              })
+                            }
+                          />
+                          Option (not in total)
+                        </label>
+                        {line.isOption && (
+                          <input
+                            value={line.optionLabel || ""}
+                            onChange={(e) =>
+                              updateLine(line.id, { optionLabel: e.target.value })
+                            }
+                            placeholder="A / B / C"
+                            className="w-16 rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-xs text-white"
+                          />
+                        )}
+                        {!line.isOption && (
+                          <span className="text-[10px] text-emerald-300/80">In total</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -575,13 +650,18 @@ export default function AdminDocumentsPage() {
               </p>
               <ul className="mt-3 space-y-1 text-sm text-white/60">
                 <li className="flex justify-between">
-                  <span>Subtotal</span>
+                  <span>Subtotal (billable)</span>
                   <span>{formatKes(totals.sub)}</span>
                 </li>
                 {includeVat && (
                   <li className="flex justify-between">
                     <span>VAT 16%</span>
                     <span>{formatKes(totals.vat)}</span>
+                  </li>
+                )}
+                {type === "quotation" && (
+                  <li className="text-[11px] text-white/40 pt-1">
+                    Option lines are excluded from this total. Invoice only the chosen option later.
                   </li>
                 )}
               </ul>

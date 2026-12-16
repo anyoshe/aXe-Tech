@@ -103,20 +103,41 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
         </div>
 
         {/* Lines — blue header (logo colour), not black */}
-        <table className="mt-8 w-full text-sm border-collapse">
+        {doc.lines.some((l) => l.isOption) && (
+          <p className="mt-6 text-xs text-slate-500 leading-relaxed">
+            Rows marked <span className="font-semibold text-slate-700">Option</span> are alternatives
+            for the customer to choose. Only confirmed items (not options) are included in the total
+            below. On the invoice we will bill the option you select.
+          </p>
+        )}
+
+        <table className="mt-4 w-full text-sm border-collapse">
           <thead>
             <tr style={{ backgroundColor: BRAND_BLUE, color: "#ffffff" }}>
               <th className="text-left font-medium px-3 py-2.5 rounded-tl-lg w-10">#</th>
+              <th className="text-left font-medium px-3 py-2.5 w-16">Type</th>
               <th className="text-left font-medium px-3 py-2.5">Item / description</th>
-              <th className="text-right font-medium px-3 py-2.5 w-16">Qty</th>
-              <th className="text-right font-medium px-3 py-2.5 w-28">Unit price</th>
-              <th className="text-right font-medium px-3 py-2.5 rounded-tr-lg w-28">Amount</th>
+              <th className="text-right font-medium px-3 py-2.5 w-14">Qty</th>
+              <th className="text-right font-medium px-3 py-2.5 w-24">Unit price</th>
+              <th className="text-right font-medium px-3 py-2.5 rounded-tr-lg w-24">Amount</th>
             </tr>
           </thead>
           <tbody>
             {doc.lines.map((line, i) => (
               <tr key={line.id} className={i % 2 ? "bg-slate-50" : "bg-white"}>
                 <td className="px-3 py-3 text-slate-500 align-top">{i + 1}</td>
+                <td className="px-3 py-3 align-top">
+                  {line.isOption ? (
+                    <span
+                      className="inline-block rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
+                      style={{ backgroundColor: BRAND_BLUE }}
+                    >
+                      Opt {line.optionLabel || ""}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium uppercase text-slate-400">Item</span>
+                  )}
+                </td>
                 <td className="px-3 py-3 text-slate-800 align-top">
                   <span className="font-medium">{line.description}</span>
                   {line.details?.trim() && (
@@ -130,13 +151,17 @@ export default function CommercialDocPrint({ doc }: { doc: CommercialDocument })
                   {formatKes(line.unitPrice)}
                 </td>
                 <td className="px-3 py-3 text-right font-medium tabular-nums align-top">
-                  {formatKes(lineTotal(line))}
+                  {line.isOption ? (
+                    <span className="text-slate-400 text-xs font-normal">Choice — not in total</span>
+                  ) : (
+                    formatKes(lineTotal(line))
+                  )}
                 </td>
               </tr>
             ))}
             {doc.lines.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-8 text-center text-slate-400">
                   No line items
                 </td>
               </tr>
