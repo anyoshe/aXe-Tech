@@ -114,12 +114,15 @@ export function generateDocNumber(type: DocType): string {
   return `${prefix}-${y}-${String(seq).padStart(4, "0")}`;
 }
 
+export const QUOTATION_WARRANTY_TERMS =
+  "Supplied products carry a one-year warranty unless another term is stated. After-sales technical backup and maintenance support for supplied products and services are provided as agreed in the quotation; service support and warranty coverage follow the agreed scope and applicable manufacturer warranty conditions.";
+
 export const DEFAULT_TERMS: Record<DocType, string> = {
   quotation: `• This quotation covers supply of the listed items, together with any separately selected items expressly priced above.
 • Alternative options (if shown) are mutually exclusive. The customer is to select one option; quantities and totals must be revised if a different quantity is required.
-• Installation, deployment, user training and ongoing technical support are excluded unless separately quoted and accepted in writing.
+• Installation, deployment, user training and on-site maintenance are included only when separately quoted and accepted in writing.
 • Operating systems listed as Ubuntu or DOS do not include Windows. Installation labour and a genuine Windows licence are itemised separately when required.
-• Supplier/manufacturer warranty: typically one year unless stated otherwise. Warranty documents are handed over with the equipment where applicable.
+• ${QUOTATION_WARRANTY_TERMS}
 • Delivery period: within 14 working days from order confirmation unless otherwise agreed. Quotation validity as stated on this document. Prices are exclusive of applicable VAT unless VAT is shown.
 • Payment terms as stated. Please use the quotation number as the payment reference.`,
   invoice:

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import { adminCrmNav } from "@/lib/admin-nav";
 import CommercialDocPrint from "@/components/documents/CommercialDocPrint";
 import {
+  COMPANY,
   DEFAULT_PAYMENT_TERMS,
   DEFAULT_TERMS,
   SERVICE_LINE_PRESETS,
@@ -82,6 +83,22 @@ export default function AdminDocumentsPage() {
   const [listHint, setListHint] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const skipNumberRegen = useRef(false);
+
+  useEffect(() => {
+    if (!preview) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreview(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [preview]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.push("/partners/login");
@@ -339,7 +356,7 @@ export default function AdminDocumentsPage() {
         <Navbar />
       </div>
 
-      <div className="print:hidden max-w-6xl mx-auto px-4 py-8">
+      <div className="print:hidden max-w-6xl mx-auto px-4 pt-24 pb-8">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 className="text-2xl font-bold">Documents</h1>
@@ -807,10 +824,10 @@ export default function AdminDocumentsPage() {
               <div className="mt-5 flex flex-col gap-2">
                 <button
                   type="button"
-                  onClick={() => setPreview((p) => !p)}
+                  onClick={() => setPreview(true)}
                   className="rounded-xl border border-white/20 py-2.5 text-sm font-medium"
                 >
-                  {preview ? "Hide preview" : "Preview"}
+                  Preview
                 </button>
                 <button
                   type="button"
@@ -892,25 +909,70 @@ export default function AdminDocumentsPage() {
         </div>
       </div>
 
-      <div
-        className={`${preview ? "block" : "hidden"} print:block bg-white py-8 print:py-0`}
-        style={{ backgroundColor: "#ffffff" }}
-      >
-        <div className="print:hidden max-w-[210mm] mx-auto mb-4 px-4 flex justify-end">
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="rounded-lg bg-[#5046E5] text-white font-semibold px-4 py-2 text-sm"
+      {preview && (
+        <div
+          className="preview-modal fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPreview(false);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="document-preview-title"
+            className="preview-modal-panel flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl"
           >
-            Print this document
-          </button>
+            <div className="print:hidden flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+              <div>
+                <h2 id="document-preview-title" className="font-semibold text-slate-900">
+                  {doc.number || "Document preview"}
+                </h2>
+                <p className="text-xs capitalize text-slate-500">{doc.type.replace("_", " ")}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="rounded-lg bg-[#5046E5] px-4 py-2 text-sm font-semibold text-white hover:bg-[#4338ca]"
+                >
+                  Print
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreview(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 overflow-y-auto py-4 print:overflow-visible print:py-0">
+              <div className="mx-auto max-w-[210mm] bg-white shadow-sm">
+                <CommercialDocPrint doc={doc} />
+              </div>
+            </div>
+          </section>
         </div>
-        <div className="max-w-[210mm] mx-auto bg-white">
-          <CommercialDocPrint doc={doc} />
-        </div>
-      </div>
+      )}
 
       <style jsx global>{`
+        @page {
+          size: A4;
+          margin: 12mm 10mm 18mm;
+
+          @bottom-center {
+            content: "${COMPANY.tagline} · Generated by ${COMPANY.legalName} · ${COMPANY.web}";
+            color: #94a3b8;
+            font-family: Arial, sans-serif;
+            font-size: 8pt;
+            line-height: 1.2;
+            text-align: center;
+            vertical-align: bottom;
+            padding-bottom: 4mm;
+            white-space: nowrap;
+          }
+        }
+
         @media print {
           html,
           body {
@@ -927,11 +989,26 @@ export default function AdminDocumentsPage() {
             visibility: visible;
           }
           #getaxe-print-doc {
-            position: absolute;
-            left: 0;
-            top: 0;
+            position: static !important;
             width: 100%;
             background: #ffffff !important;
+          }
+          .document-print-footer {
+            display: none !important;
+          }
+          .preview-modal {
+            position: static !important;
+            display: block !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+          }
+          .preview-modal-panel {
+            display: block !important;
+            max-height: none !important;
+            overflow: visible !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
           }
           nav,
           .print\\:hidden {
